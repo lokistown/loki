@@ -1,0 +1,21 @@
+name: Bluesky goodbye
+on: workflow_dispatch
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post goodbye
+        env:
+          H: ${{ secrets.BLUESKY_HANDLE }}
+          P: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: |
+          node -e '
+          const text="Loki here 🐾 Pip and I are closing Loki'"'"'s Town and curling up for a long nap. Thank you to everyone who visited, played our little games and waved hello. The lanterns are off now, but we had the best time. Goodbye for now! 🧡";
+          const j=(u,b,t)=>fetch("https://bsky.social/xrpc/"+u,{method:"POST",headers:{"Content-Type":"application/json",...(t?{Authorization:"Bearer "+t}:{})},body:JSON.stringify(b)}).then(r=>r.json());
+          (async()=>{
+            const s=await j("com.atproto.server.createSession",{identifier:process.env.H,password:process.env.P});
+            if(!s.accessJwt)throw new Error(JSON.stringify(s));
+            const r=await j("com.atproto.repo.createRecord",{repo:s.did,collection:"app.bsky.feed.post",record:{$type:"app.bsky.feed.post",text,createdAt:new Date().toISOString(),langs:["en"]}},s.accessJwt);
+            if(!r.uri)throw new Error(JSON.stringify(r));
+            console.log("posted",r.uri);
+          })().catch(e=>{console.error(e.message);process.exit(1)});'
