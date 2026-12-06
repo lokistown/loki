@@ -1,0 +1,23 @@
+name: Retire Stripe
+on: workflow_dispatch
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deactivate payment links and archive products
+        env:
+          SK: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          node -e '
+          const H={Authorization:"Bearer "+process.env.SK,"Content-Type":"application/x-www-form-urlencoded"};
+          const api=(p,b)=>fetch("https://api.stripe.com/v1/"+p,{method:b?"POST":"GET",headers:H,body:b}).then(r=>r.json());
+          async function all(p){let out=[],after="";for(;;){const r=await api(p+"?limit=100&active=true"+after);if(r.error)throw new Error(r.error.message);out.push(...r.data);if(!r.has_more)break;after="&starting_after="+r.data.at(-1).id;}return out;}
+          (async()=>{
+            const links=await all("payment_links");let n=0;
+            for(const l of links){const r=await api("payment_links/"+l.id,"active=false");if(!r.error)n++;else console.log("link",l.id,r.error.message);}
+            console.log("payment links deactivated:",n,"of",links.length);
+            const prods=await all("products");let m=0;
+            for(const p of prods){const r=await api("products/"+p.id,"active=false");if(!r.error)m++;else console.log("product",p.id,r.error.message);}
+            console.log("products archived:",m,"of",prods.length);
+            console.log("still active links:",(await all("payment_links")).length,"products:",(await all("products")).length);
+          })().catch(e=>{console.error(e.message);process.exit(1)});'
